@@ -1,0 +1,280 @@
+#root {
+  min-height: 100vh;
+}
+
+.app-shell {
+  width: min(1200px, 100%);
+  margin: 0 auto;
+  padding: 0 24px 28px;
+}
+
+.topbar {
+  height: 76px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #e8edf2;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  color: #172b3a;
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #123b35;
+  color: white;
+  font-size: 22px;
+  font-weight: 800;
+}
+
+.brand strong,
+.brand small {
+  display: block;
+}
+
+.brand strong {
+  font-size: 16px;
+  letter-spacing: -0.4px;
+}
+
+.brand small {
+  margin-top: 3px;
+  color: #77858e;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 1.25px;
+}
+
+.topbar-status,
+.map-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #52636c;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.status-dot,
+.map-label-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #20a477;
+}
+
+.map-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 30px 0 20px;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  color: #16816a;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+}
+
+.map-heading h1 {
+  margin: 0;
+  color: #172b3a;
+  font-size: clamp(25px, 5vw, 36px);
+  letter-spacing: -1.4px;
+}
+
+.subtitle {
+  margin: 8px 0 0;
+  color: #72808a;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.map-label {
+  flex-shrink: 0;
+  padding: 10px 13px;
+  border: 1px solid #e4ebe8;
+  border-radius: 30px;
+  background: #fff;
+}
+
+.map-section {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid #e2e9e7;
+  border-radius: 17px;
+  background: #e8efeb;
+  box-shadow: 0 10px 35px rgba(20, 48, 42, 0.07);
+}
+
+.map-toolbar {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 13px;
+  background: white;
+}
+
+.layer-switch {
+  display: flex;
+  gap: 5px;
+  padding: 4px;
+  border-radius: 10px;
+  background: #f0f4f2;
+}
+
+.layer-button {
+  min-height: 36px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #65736e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.layer-button span {
+  margin-right: 5px;
+}
+
+.layer-button.active {
+  background: #123b35;
+  color: white;
+}
+
+.map-toolbar-note {
+  color: #87938f;
+  font-size: 10px;
+}
+
+.dire-map {
+  width: 100%;
+  height: min(66vh, 590px);
+  min-height: 390px;
+  z-index: 1;
+}
+
+.map-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 13px;
+  background: white;
+  color: #7b8983;
+  font-size: 10px;
+}
+
+.welcome-panel {
+  display: flex;
+  align-items: flex-start;
+  gap: 15px;
+  margin-top: 20px;
+  padding: 20px;
+  border: 1px solid #e5ece8;
+  border-radius: 15px;
+  background: #f8fbf9;
+}
+
+.welcome-icon {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  background: #e4f2ec;
+  color: #14785e;
+  font-size: 25px;
+}
+
+.welcome-panel h2 {
+  margin: 0 0 6px;
+  color: #1b342d;
+  font-size: 16px;
+}
+
+.welcome-panel p {
+  max-width: 760px;
+  margin: 0;
+  color: #718079;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.app-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 2px 0;
+  color: #87928d;
+  font-size: 10px;
+}
+
+.app-footer a {
+  color: #287c68;
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .app-shell {
+    padding: 0 13px 20px;
+  }
+
+  .topbar {
+    height: 65px;
+  }
+
+  .topbar-status {
+    font-size: 10px;
+  }
+
+  .map-heading {
+    display: block;
+    padding: 24px 0 15px;
+  }
+
+  .map-label {
+    display: inline-flex;
+    margin-top: 13px;
+  }
+
+  .map-toolbar-note {
+    max-width: 105px;
+    text-align: right;
+    line-height: 1.4;
+  }
+
+  .dire-map {
+    height: 62vh;
+    min-height: 350px;
+  }
+
+  .map-footer {
+    font-size: 9px;
+  }
+
+  .welcome-panel {
+    padding: 15px;
+  }
+
+  .app-footer {
+    flex-wrap: wrap;
+  }
+}
