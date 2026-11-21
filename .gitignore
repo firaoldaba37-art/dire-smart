@@ -22,3 +22,11 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Downloaded administrative boundary source files
+eth-admin-boundaries.geojson.zip
+eth-cod-ab.json
+tmp/
+
+# Keep the processed Dire Dawa boundary
+!public/data/

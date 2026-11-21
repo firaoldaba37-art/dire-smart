@@ -1,0 +1,396 @@
+{
+  "type": "FeatureCollection",
+  "name": "Dire Dawa Education and Healthcare",
+  "source": "OpenStreetMap",
+  "osm_timestamp": "2026-11-19T15:08:25Z",
+  "attribution": "© OpenStreetMap contributors",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.859517,
+          9.5880776
+        ]
+      },
+      "properties": {
+        "amenity": "hospital",
+        "healthcare": "hospital",
+        "name": "Dilchora Hospital",
+        "name:es": "Hospital Dilchora",
+        "osm_type": "node",
+        "osm_id": 4800340422
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8688754,
+          9.5900727
+        ]
+      },
+      "properties": {
+        "amenity": "school",
+        "name:en": "ክርስቶስ ት/ቤት",
+        "name": "Unnamed",
+        "osm_type": "node",
+        "osm_id": 4800340430
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8650357,
+          9.588102
+        ]
+      },
+      "properties": {
+        "amenity": "pharmacy",
+        "healthcare": "pharmacy",
+        "name:en": "ግዛው ፈርመሲ",
+        "name": "Unnamed",
+        "osm_type": "node",
+        "osm_id": 4800340438
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8590229,
+          9.580349
+        ]
+      },
+      "properties": {
+        "amenity": "school",
+        "name:en": "ቀዳማይ ሀይለስላሴ ት/ቤት",
+        "name": "Unnamed",
+        "osm_type": "node",
+        "osm_id": 4800346731
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8474816,
+          9.6052344
+        ]
+      },
+      "properties": {
+        "amenity": "school",
+        "name:en": "Sabiayan High School",
+        "name": "Unnamed",
+        "osm_type": "node",
+        "osm_id": 4815360623
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8516586,
+          9.6001202
+        ]
+      },
+      "properties": {
+        "amenity": "college",
+        "name:en": "Melese zenawi t.v.e.t college",
+        "name": "Unnamed",
+        "osm_type": "node",
+        "osm_id": 5518748425
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8703213,
+          9.598531
+        ]
+      },
+      "properties": {
+        "amenity": "pharmacy",
+        "healthcare": "pharmacy",
+        "name": "Alfa Pharmacy",
+        "osm_type": "node",
+        "osm_id": 6782265156
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8599572,
+          9.5895783
+        ]
+      },
+      "properties": {
+        "amenity": "school",
+        "name": "Kezira primary school",
+        "osm_type": "node",
+        "osm_id": 6782276748
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8704615,
+          9.5986629
+        ]
+      },
+      "properties": {
+        "amenity": "pharmacy",
+        "healthcare": "pharmacy",
+        "name": "Zemzem Pharmacy",
+        "osm_type": "node",
+        "osm_id": 6782300728
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8597849,
+          9.5887583
+        ]
+      },
+      "properties": {
+        "amenity": "pharmacy",
+        "healthcare": "pharmacy",
+        "name": "Abera Pharmacy",
+        "osm_type": "node",
+        "osm_id": 6782305594
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8708942,
+          9.5983312
+        ]
+      },
+      "properties": {
+        "amenity": "pharmacy",
+        "healthcare": "pharmacy",
+        "name": "Barako Pharmacy",
+        "osm_type": "node",
+        "osm_id": 6782306226
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8419497,
+          9.6021146
+        ]
+      },
+      "properties": {
+        "amenity": "pharmacy",
+        "healthcare": "pharmacy",
+        "name": "Alfa Pharmacy",
+        "osm_type": "node",
+        "osm_id": 6786418414
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8672191,
+          9.6000801
+        ]
+      },
+      "properties": {
+        "amenity": "school",
+        "name": "ዘ እስኩል ኦፍ ኤክሰለንስ",
+        "name:en": "The School of Excellence",
+        "phone": "+251931509536",
+        "osm_type": "node",
+        "osm_id": 7750387685
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8393871,
+          9.6050083
+        ]
+      },
+      "properties": {
+        "amenity": "pharmacy",
+        "name": "ሂክማ",
+        "name:en": "HIKMA",
+        "opening_hours": "24/7",
+        "phone": "251951154767",
+        "osm_type": "node",
+        "osm_id": 8266454717
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8403174,
+          9.5995179
+        ]
+      },
+      "properties": {
+        "amenity": "hospital",
+        "name": "Delt General Hospital",
+        "osm_type": "node",
+        "osm_id": 9316126117
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8418236,
+          9.620795
+        ]
+      },
+      "properties": {
+        "amenity": "university",
+        "name": "Yuunivarsiitii Dirree Dawaa / Jaamacadda Diridhaba / ድሬዳዋ ዩኒቨርሲቲ",
+        "name:am": "ድሬዳዋ ዩኒቨርሲቲ",
+        "name:en": "Dire Dawa University",
+        "name:es": "Universidad de Dire Dawa",
+        "name:om": "Yuunivarsiitii Dirree Dawaa",
+        "name:so": "Jaamacadda Diridhaba",
+        "short_name": "DDU",
+        "wikidata": "Q5280195",
+        "wikipedia": "en:Dire Dawa University",
+        "osm_type": "way",
+        "osm_id": 405068669
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8597508,
+          9.5879908
+        ]
+      },
+      "properties": {
+        "amenity": "hospital",
+        "healthcare": "hospital",
+        "name": "Unnamed",
+        "osm_type": "way",
+        "osm_id": 787549805
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8558876,
+          9.5901105
+        ]
+      },
+      "properties": {
+        "amenity": "hospital",
+        "healthcare": "hospital",
+        "name": "ፈረንሳይ ሆስፒታል",
+        "name:en": "French Hospital",
+        "osm_type": "way",
+        "osm_id": 787549806
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8494209,
+          9.5995006
+        ]
+      },
+      "properties": {
+        "amenity": "hospital",
+        "healthcare": "hospital",
+        "name": "Art Hospital",
+        "name:am": "አርት ሆስፒታል",
+        "osm_type": "way",
+        "osm_id": 787549807
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8650732,
+          9.603784
+        ]
+      },
+      "properties": {
+        "amenity": "hospital",
+        "healthcare": "hospital",
+        "name": "ደሬዳዋ ሪጅናል ላቦራቶሪ",
+        "name:en": "Dire Dawa Regional Laboratory",
+        "osm_type": "way",
+        "osm_id": 787549836
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8650564,
+          9.6045155
+        ]
+      },
+      "properties": {
+        "amenity": "hospital",
+        "healthcare": "hospital",
+        "name": "ነምበር ዋን ጤና አጠባበቅ ጣቢያ",
+        "name:en": "Number One Health Center",
+        "osm_type": "way",
+        "osm_id": 787549837
+      }
+    },
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          41.8619009,
+          9.6020902
+        ]
+      },
+      "properties": {
+        "amenity": "university",
+        "name": "Rift Valley University Dire Dawa Branch",
+        "osm_type": "way",
+        "osm_id": 800318619
+      }
+    }
+  ]
+}

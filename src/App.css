@@ -278,3 +278,137 @@
     flex-wrap: wrap;
   }
 }
+
+/* Map category filters */
+.map-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 13px;
+  background: #fbfdfc;
+  border-top: 1px solid #edf1ef;
+}
+
+.filter-heading {
+  margin-right: 5px;
+  color: #87938f;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+
+.filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #e2e9e5;
+  border-radius: 20px;
+  background: white;
+  color: #586961;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filter-button.selected {
+  border-color: #123b35;
+  background: #123b35;
+  color: white;
+}
+
+.legend-dot {
+  width: 9px;
+  height: 9px;
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 50%;
+}
+
+.education-dot {
+  background: #2878d0;
+}
+
+.healthcare-dot {
+  background: #15966b;
+}
+
+.map-error {
+  padding: 12px;
+  background: #fff1ee;
+  color: #a53c2b;
+  font-size: 12px;
+}
+
+.data-information {
+  margin-top: 13px;
+  padding: 13px 15px;
+  border: 1px solid #e5ece8;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.data-information-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #46564e;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.data-information p {
+  margin: 8px 0 0;
+  color: #77847d;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.place-popup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 145px;
+}
+
+.place-popup strong {
+  color: #172b3a;
+  font-size: 13px;
+}
+
+.place-popup span {
+  color: #52636c;
+  font-size: 12px;
+  text-transform: capitalize;
+}
+
+.place-popup small {
+  color: #87938f;
+  font-size: 10px;
+}
+
+.place-popup a {
+  color: #16816a;
+  font-size: 11px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+@media (max-width: 600px) {
+  .map-filters {
+    gap: 6px;
+    padding: 9px;
+  }
+
+  .filter-heading {
+    width: 100%;
+  }
+
+  .filter-button {
+    padding: 0 8px;
+    font-size: 10px;
+  }
+}
