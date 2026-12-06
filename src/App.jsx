@@ -1,20 +1,43 @@
 import { useEffect, useMemo, useState } from 'react';
-import L from 'leaflet';
 import {
   MapContainer,
   TileLayer,
   ZoomControl,
   GeoJSON,
-  CircleMarker,
+  Marker,
   Popup,
   Tooltip,
   useMap,
 } from 'react-leaflet';
 
+import { divIcon } from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './App.css';
 
 const DIRE_DAWA = [9.5913, 41.8566];
+
+const GEOJSON_OVERLAYS = {
+  buildings: {
+    name: 'Buildings',
+    file: 'dire-dawa-buildings-sample.geojson',
+    description: '2,029 building features · sample',
+  },
+  facilities: {
+    name: 'Public facilities',
+    file: 'dire-dawa-facilities-sample.geojson',
+    description: '49 facility areas · sample',
+  },
+  landuse: {
+    name: 'Land use',
+    file: 'dire-dawa-landuse-sample.geojson',
+    description: '198 land-use areas · sample',
+  },
+  natural: {
+    name: 'Natural features',
+    file: 'dire-dawa-natural-sample.geojson',
+    description: '9 natural areas · sample',
+  },
+};
 
 const MAP_LAYERS = {
   street: {
@@ -59,27 +82,180 @@ function getPlaceName(properties) {
     'Unnamed place';
 }
 
+function normalizeSearchText(value) {
+  return String(value ?? '')
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function getGeometrySearchPosition(geometry) {
+  if (!geometry || !geometry.coordinates) return null;
+
+  const collectPositions = (value, positions = []) => {
+    if (
+      Array.isArray(value) &&
+      value.length >= 2 &&
+      typeof value[0] === 'number' &&
+      typeof value[1] === 'number'
+    ) {
+      positions.push(value);
+    } else if (Array.isArray(value)) {
+      value.forEach((item) => collectPositions(item, positions));
+    }
+    return positions;
+  };
+
+  const positions = collectPositions(geometry.coordinates);
+  if (!positions.length) return null;
+
+  if (geometry.type === 'Point') {
+    return { lat: positions[0][1], lng: positions[0][0] };
+  }
+
+  if (geometry.type === 'LineString') {
+    const middle = positions[Math.floor(positions.length / 2)];
+    return { lat: middle[1], lng: middle[0] };
+  }
+
+  const minLng = Math.min(...positions.map((point) => point[0]));
+  const maxLng = Math.max(...positions.map((point) => point[0]));
+  const minLat = Math.min(...positions.map((point) => point[1]));
+  const maxLat = Math.max(...positions.map((point) => point[1]));
+
+  return {
+    lat: (minLat + maxLat) / 2,
+    lng: (minLng + maxLng) / 2,
+  };
+}
+
 function getGroup(category) {
   if (['hospital', 'pharmacy'].includes(category)) return 'healthcare';
   if (['school', 'college', 'university'].includes(category)) return 'education';
   return 'other';
 }
 
+function getRoadStyle(feature) {
+  const type = feature.properties?.highway || '';
+
+  const styles = {
+    motorway: { color: '#d45b36', weight: 4.5 },
+    trunk: { color: '#df713b', weight: 4 },
+    primary: { color: '#e39a43', weight: 3.8 },
+    secondary: { color: '#e7bd65', weight: 3 },
+    tertiary: { color: '#d8aa72', weight: 2.4 },
+    residential: { color: '#f1eee5', weight: 1.6 },
+    unclassified: { color: '#dedbd2', weight: 1.5 },
+    service: { color: '#c9c6bd', weight: 1.2 },
+    track: { color: '#b99a70', weight: 1.4 },
+    path: { color: '#a99b82', weight: 1 },
+    footway: { color: '#b8ad9c', weight: 1 },
+  };
+
+  const selected = styles[type] || {
+    color: '#c9c6bd',
+    weight: 1.2,
+  };
+
+  return {
+    ...selected,
+    opacity: 0.9,
+    lineCap: 'round',
+    lineJoin: 'round',
+  };
+}
+
+function bindRoadPopup(feature, layer) {
+  const properties = feature.properties || {};
+  const popup = document.createElement('div');
+
+  const heading = document.createElement('strong');
+  heading.textContent =
+    properties.name || 'Unnamed road';
+  popup.appendChild(heading);
+
+  const detail = document.createElement('div');
+  detail.textContent =
+    `Road class: ${properties.highway || 'Unclassified'}`;
+  popup.appendChild(detail);
+
+  layer.bindPopup(popup);
+}
+
+function getOverlayStyle(id) {
+  const styles = {
+    buildings: {
+      color: '#64748b',
+      weight: 0.7,
+      fillColor: '#94a3b8',
+      fillOpacity: 0.25,
+    },
+    facilities: {
+      color: '#0f766e',
+      weight: 1.4,
+      fillColor: '#14b8a6',
+      fillOpacity: 0.22,
+    },
+    landuse: {
+      color: '#b7791f',
+      weight: 1,
+      fillColor: '#eab308',
+      fillOpacity: 0.18,
+    },
+    natural: {
+      color: '#15803d',
+      weight: 1.2,
+      fillColor: '#4ade80',
+      fillOpacity: 0.2,
+    },
+  };
+
+  return styles[id] || {
+    color: '#64748b',
+    weight: 1,
+    fillOpacity: 0.2,
+  };
+}
+
+function bindOverlayPopup(feature, layer) {
+  const properties = feature.properties || {};
+  const popup = document.createElement('div');
+
+  const heading = document.createElement('strong');
+  heading.textContent =
+    properties.name ||
+    properties['name:en'] ||
+    properties.amenity ||
+    properties.building ||
+    properties.landuse ||
+    properties.natural ||
+    properties.leisure ||
+    'Mapped feature';
+
+  popup.appendChild(heading);
+
+  const fields = [
+    ['Building', properties.building],
+    ['Facility', properties.amenity],
+    ['Land use', properties.landuse],
+    ['Natural feature', properties.natural],
+    ['Leisure', properties.leisure],
+  ];
+
+  fields.forEach(([label, value]) => {
+    if (!value || value === 'yes') return;
+
+    const detail = document.createElement('div');
+    detail.textContent = `${label}: ${value}`;
+    popup.appendChild(detail);
+  });
+
+  layer.bindPopup(popup);
+}
+
 function BoundaryLayer({ data }) {
-  const map = useMap();
-
-  useEffect(() => {
-    if (!data) return;
-
-    const bounds = L.geoJSON(data).getBounds();
-
-    if (bounds.isValid()) {
-      map.fitBounds(bounds, {
-        padding: [30, 30],
-        maxZoom: 12,
-      });
-    }
-  }, [data, map]);
+  if (!data) return null;
 
   return (
     <GeoJSON
@@ -95,41 +271,52 @@ function BoundaryLayer({ data }) {
   );
 }
 
-function PlaceMarkers({ places, filter, onSelect, selectedPlace }) {
-  const visiblePlaces = places.filter((place) => {
-    const group = getGroup(place.properties.amenity);
-    return filter === 'all' || group === filter;
-  });
-
+function PlaceMarkers({ places, onSelect, selectedPlace }) {
   return (
     <>
-      {visiblePlaces.map((place) => {
-        const p = place.properties;
-        const group = getGroup(p.amenity);
-        const color = group === 'healthcare' ? '#15966b' : '#2878d0';
+      {places.map((place) => {
+        const p = place.properties || {};
+        const type = String(p.amenity || '').toLowerCase();
+
+        let color = '#D97706';
+        let symbol = '📍';
+
+        if (['hospital', 'clinic', 'doctors'].includes(type)) {
+          color = '#DC2626';
+          symbol = '✚';
+        } else if (type === 'pharmacy') {
+          color = '#16A34A';
+          symbol = '+';
+        } else if (type === 'school') {
+          color = '#2563EB';
+          symbol = 'S';
+        } else if (['college', 'university'].includes(type)) {
+          color = '#7C3AED';
+          symbol = 'U';
+        }
+
         const isSelected =
-          selectedPlace &&
-          selectedPlace.properties.osm_type === p.osm_type &&
-          selectedPlace.properties.osm_id === p.osm_id;
+          selectedPlace?.properties?.osm_type === p.osm_type &&
+          selectedPlace?.properties?.osm_id === p.osm_id;
 
         const placeName = getPlaceName(p);
-        const osmUrl =
-          `https://www.openstreetmap.org/${p.osm_type}/${p.osm_id}`;
+
+        const icon = divIcon({
+          className: 'category-div-icon',
+          html: `<div class="category-pin" style="--pin-color:${color}"><span>${symbol}</span></div>`,
+          iconSize: [32, 40],
+          iconAnchor: [16, 38],
+          popupAnchor: [0, -34],
+        });
 
         return (
-          <CircleMarker
+          <Marker
             key={`${p.osm_type}-${p.osm_id}`}
-            center={[
+            position={[
               place.geometry.coordinates[1],
               place.geometry.coordinates[0],
             ]}
-            radius={7}
-            pathOptions={{
-              color: '#ffffff',
-              weight: 2,
-              fillColor: color,
-              fillOpacity: 0.95,
-            }}
+            icon={icon}
             eventHandlers={{
               click: () => onSelect(place),
             }}
@@ -137,27 +324,16 @@ function PlaceMarkers({ places, filter, onSelect, selectedPlace }) {
             <Popup>
               <div className="place-popup">
                 <strong>{placeName}</strong>
-                <span>
-                  {CATEGORY_NAMES[p.amenity] || p.amenity || 'Other place'}
-                </span>
-                <small>Mapped in OpenStreetMap</small>
-                <a href={osmUrl} target="_blank" rel="noreferrer">
-                  View OSM record
-                </a>
+                <span>{CATEGORY_NAMES[p.amenity] || p.amenity || 'Other place'}</span>
               </div>
             </Popup>
 
             {isSelected && (
-              <Tooltip
-                permanent
-                direction="top"
-                offset={[0, -9]}
-                className="place-name-tooltip"
-              >
+              <Tooltip permanent direction="top" className="place-name-tooltip">
                 {placeName}
               </Tooltip>
             )}
-          </CircleMarker>
+          </Marker>
         );
       })}
     </>
@@ -172,8 +348,121 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [dataError, setDataError] = useState('');
   const [search, setSearch] = useState('');
+  const [searchData, setSearchData] = useState(null);
+  const [searchDataLoading, setSearchDataLoading] = useState(false);
+  const [searchDataError, setSearchDataError] = useState('');
   const [selectedPlace, setSelectedPlace] = useState(null);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [userLocation, setUserLocation] = useState(null);
+  const [locationMessage, setLocationMessage] = useState('');
+
+
+  const [roadsVisible, setRoadsVisible] = useState(false);
+  const [roadsData, setRoadsData] = useState(null);
+  const [roadsLoading, setRoadsLoading] = useState(false);
+  const [roadsError, setRoadsError] = useState('');
+
+  const [overlayVisibility, setOverlayVisibility] = useState({
+    buildings: false,
+    facilities: false,
+    landuse: false,
+    natural: false,
+  });
+  const [overlayData, setOverlayData] = useState({});
+  const [overlayLoading, setOverlayLoading] = useState({});
+  const [overlayErrors, setOverlayErrors] = useState({});
+
+
+  async function loadSearchData() {
+    if (searchData || searchDataLoading) return;
+
+    setSearchDataLoading(true);
+    setSearchDataError('');
+
+    try {
+      const base = import.meta.env.BASE_URL;
+      const [roadsResponse, facilitiesResponse] = await Promise.all([
+        fetch(`${base}data/dire-dawa-roads-sample.geojson`),
+        fetch(`${base}data/dire-dawa-facilities-sample.geojson`),
+      ]);
+
+      if (!roadsResponse.ok || !facilitiesResponse.ok) {
+        throw new Error('Could not load road and facility search data.');
+      }
+
+      const [roads, facilities] = await Promise.all([
+        roadsResponse.json(),
+        facilitiesResponse.json(),
+      ]);
+
+      if (
+        roads.type !== 'FeatureCollection' ||
+        !Array.isArray(roads.features) ||
+        facilities.type !== 'FeatureCollection' ||
+        !Array.isArray(facilities.features)
+      ) {
+        throw new Error('The search datasets have an invalid GeoJSON format.');
+      }
+
+      setSearchData({ roads, facilities });
+    } catch (error) {
+      console.error('Search data error:', error);
+      setSearchDataError(error.message);
+    } finally {
+      setSearchDataLoading(false);
+    }
+  }
+
+  function handleLocateMe() {
+    if (!window.isSecureContext) {
+      setLocationMessage('Location requires HTTPS or localhost.');
+      return;
+    }
+
+    if (!navigator.geolocation) {
+      setLocationMessage('Location is not supported by this browser.');
+      return;
+    }
+
+    setLocationMessage('Finding your location...');
+
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const location = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+
+        setUserLocation(location);
+        setLocationMessage('Your location is shown on the map.');
+
+        window.dispatchEvent(
+          new CustomEvent('dire-dawa-go-to-location', {
+            detail: location,
+          })
+        );
+      },
+      (error) => {
+        let message = 'Could not determine your location.';
+
+        if (error.code === 1) {
+          message = 'Location permission was denied. Allow it in browser settings.';
+        } else if (error.code === 2) {
+          message = 'Your location is currently unavailable.';
+        } else if (error.code === 3) {
+          message = 'Location request timed out. Please try again.';
+        }
+
+        setLocationMessage(message);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 15000,
+        maximumAge: 30000,
+      }
+    );
+  }
 
   const currentLayer = MAP_LAYERS[layer];
 
@@ -220,38 +509,225 @@ function App() {
   }), [places]);
 
   const visiblePlaces = useMemo(() => {
-    return places.filter((place) => {
-      const p = place.properties;
-      const group = getGroup(p.amenity);
-      const matchesFilter = filter === 'all' || group === filter;
+    const query = normalizeSearchText(search);
+    const results = [];
 
-      const searchText = [
+    places.forEach((place, index) => {
+      const p = place.properties || {};
+      const group = getGroup(p.amenity);
+      const position = getGeometrySearchPosition(place.geometry);
+
+      if (!position) return;
+
+      results.push({
+        ...place,
+        ...position,
+        resultId: `place-${p.osm_type || 'item'}-${p.osm_id || index}`,
+        displayName: getPlaceName(p),
+        categoryLabel: CATEGORY_NAMES[p.amenity] || p.amenity || 'Mapped place',
+        resultGroup: group,
+        searchType: 'place',
+      });
+    });
+
+    if (searchData) {
+      searchData.facilities.features.forEach((feature, index) => {
+        const p = feature.properties || {};
+        const name = getPlaceName(p);
+        const position = getGeometrySearchPosition(feature.geometry);
+
+        if (!position || name === 'Unnamed place') return;
+
+        const aliases = [];
+        if (name.includes('ብሄራዊ ቤተ መንግስት')) {
+          aliases.push('National Betemengist', 'National Palace');
+        }
+
+        results.push({
+          ...feature,
+          ...position,
+          resultId: `facility-${p.osm_type || 'item'}-${p.osm_id || index}`,
+          displayName: name,
+          categoryLabel: p.amenity || p.leisure || p.building || 'Public facility',
+          resultGroup: 'other',
+          searchType: 'facility',
+          searchAliases: aliases,
+        });
+      });
+
+      const roadsByName = new Map();
+
+      searchData.roads.features.forEach((feature) => {
+        const p = feature.properties || {};
+        if (typeof p.name !== 'string' || !p.name.trim()) return;
+
+        const key = normalizeSearchText(p.name);
+        const current = roadsByName.get(key);
+        const coordinateCount = getGeometrySearchPosition(feature.geometry)
+          ? JSON.stringify(feature.geometry.coordinates).length
+          : 0;
+
+        if (!current || coordinateCount > current.coordinateCount) {
+          roadsByName.set(key, { feature, coordinateCount });
+        }
+      });
+
+      roadsByName.forEach(({ feature }, key) => {
+        const p = feature.properties || {};
+        const position = getGeometrySearchPosition(feature.geometry);
+        if (!position) return;
+
+        results.push({
+          ...feature,
+          ...position,
+          resultId: `road-${key}`,
+          displayName: p.name,
+          categoryLabel: 'Road',
+          resultGroup: 'other',
+          searchType: 'road',
+        });
+      });
+    }
+
+    return results.filter((place) => {
+      const matchesFilter =
+        filter === 'all' ||
+        (place.searchType === 'place' && place.resultGroup === filter);
+
+      const p = place.properties || {};
+      const searchableValues = [
+        place.displayName,
+        place.categoryLabel,
+        ...(place.searchAliases || []),
         ...Object.entries(p)
           .filter(([key]) => key === 'name' || key.startsWith('name:'))
           .map(([, value]) => value),
         p.amenity,
         p.healthcare,
-        CATEGORY_NAMES[p.amenity],
-      ].filter(Boolean).join(' ').toLowerCase();
+        p.highway,
+      ];
 
-      return matchesFilter && searchText.includes(search.toLowerCase());
+      return matchesFilter &&
+        (!query || normalizeSearchText(searchableValues.join(' ')).includes(query));
     });
-  }, [places, filter, search]);
+  }, [places, filter, search, searchData]);
+
+  async function handleRoadsToggle(event) {
+    const enabled = event.target.checked;
+    setRoadsVisible(enabled);
+
+    if (!enabled || roadsData || roadsLoading) return;
+
+    setRoadsLoading(true);
+    setRoadsError('');
+
+    try {
+      const base = import.meta.env.BASE_URL;
+      const response = await fetch(
+        `${base}data/dire-dawa-roads-sample.geojson`
+      );
+
+      if (!response.ok) {
+        throw new Error('Could not load the roads dataset.');
+      }
+
+      const data = await response.json();
+
+      if (!Array.isArray(data.features)) {
+        throw new Error('The roads dataset has an invalid format.');
+      }
+
+      setRoadsData(data);
+    } catch (error) {
+      console.error('Road layer error:', error);
+      setRoadsError(error.message);
+      setRoadsVisible(false);
+    } finally {
+      setRoadsLoading(false);
+    }
+  }
+
+  async function handleOverlayToggle(id, enabled) {
+    setOverlayVisibility((current) => ({
+      ...current,
+      [id]: enabled,
+    }));
+
+    if (!enabled || overlayData[id] || overlayLoading[id]) return;
+
+    setOverlayLoading((current) => ({
+      ...current,
+      [id]: true,
+    }));
+    setOverlayErrors((current) => ({
+      ...current,
+      [id]: '',
+    }));
+
+    try {
+      const base = import.meta.env.BASE_URL;
+      const response = await fetch(
+        `${base}data/${GEOJSON_OVERLAYS[id].file}`
+      );
+
+      if (!response.ok) {
+        throw new Error(`Could not load ${GEOJSON_OVERLAYS[id].name}.`);
+      }
+
+      const data = await response.json();
+
+      if (
+        data.type !== 'FeatureCollection' ||
+        !Array.isArray(data.features)
+      ) {
+        throw new Error('This GeoJSON dataset has an invalid format.');
+      }
+
+      setOverlayData((current) => ({
+        ...current,
+        [id]: data,
+      }));
+    } catch (error) {
+      console.error(`${id} layer error:`, error);
+
+      setOverlayErrors((current) => ({
+        ...current,
+        [id]: error.message,
+      }));
+
+      setOverlayVisibility((current) => ({
+        ...current,
+        [id]: false,
+      }));
+    } finally {
+      setOverlayLoading((current) => ({
+        ...current,
+        [id]: false,
+      }));
+    }
+  }
 
   function selectPlace(place) {
     setSelectedPlace(place);
   }
 
   function goToPlace(place) {
-    const coordinates = place.geometry.coordinates;
+    const position =
+      Number.isFinite(place.lat) && Number.isFinite(place.lng)
+        ? { lat: place.lat, lng: place.lng }
+        : getGeometrySearchPosition(place.geometry);
+
+    if (!position) return;
+
     window.dispatchEvent(
       new CustomEvent('dire-dawa-go-to-place', {
         detail: {
-          lat: coordinates[1],
-          lng: coordinates[0],
+          lat: position.lat,
+          lng: position.lng,
         },
       })
     );
+
     setSelectedPlace(place);
   }
 
@@ -262,7 +738,7 @@ function App() {
           <a className="brand" href={import.meta.env.BASE_URL}>
             <span className="brand-mark">D</span>
             <span>
-              <strong>Dire Dawa</strong>
+              <strong>Dire Smart</strong>
               <small>LOCAL INTELLIGENCE MAP</small>
             </span>
           </a>
@@ -278,27 +754,7 @@ function App() {
         </div>
 
         <div className="sidebar-content">
-          <div className="search-box">
-            <span className="search-symbol">⌕</span>
-            <input
-              type="search"
-              placeholder="Search places in Dire Dawa"
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-              aria-label="Search places"
-            />
-            {search && (
-              <button
-                type="button"
-                onClick={() => setSearch('')}
-                aria-label="Clear search"
-              >
-                ×
-              </button>
-            )}
-          </div>
-
-          <div className="sidebar-section">
+<div className="sidebar-section">
             <div className="section-title">
               <h2>Explore</h2>
               <span>{places.length} places</span>
@@ -337,40 +793,71 @@ function App() {
             </div>
           </div>
 
-          <div className="sidebar-section results-section">
+          <div className="sidebar-section map-layers-section">
             <div className="section-title">
-              <h2>{search ? 'Search results' : 'Mapped places'}</h2>
-              <span>{visiblePlaces.length} results</span>
+              <h2>Map layers</h2>
+              <span>GIS data</span>
             </div>
 
-            {loading && <p className="empty-message">Loading places...</p>}
+            <label className="gis-layer-option">
+              <span className="gis-layer-main">
+                <input
+                  type="checkbox"
+                  checked={roadsVisible}
+                  onChange={handleRoadsToggle}
+                />
+                <span className="gis-layer-copy">
+                  <strong>Road network</strong>
+                  <small>3,853 road features</small>
+                </span>
+              </span>
 
-            {!loading && visiblePlaces.length === 0 && (
-              <p className="empty-message">No matching places found.</p>
+              {roadsLoading && (
+                <span className="gis-layer-status">Loading...</span>
+              )}
+            </label>
+
+            {roadsError && (
+              <p className="gis-layer-error">{roadsError}</p>
             )}
 
-            {visiblePlaces.slice(0, 100).map((place) => {
-              const p = place.properties;
-              const group = getGroup(p.amenity);
-
-              return (
-                <button
-                  type="button"
-                  className={`place-result ${selectedPlace === place ? 'place-selected' : ''}`}
-                  key={`${p.osm_type}-${p.osm_id}`}
-                  onClick={() => goToPlace(place)}
-                >
-                  <span className={`result-dot ${group}`} />
-                  <span className="result-text">
-                    <strong>{getPlaceName(p)}</strong>
-                    <small>
-                      {CATEGORY_NAMES[p.amenity] || p.amenity || 'Mapped place'}
-                    </small>
+            {Object.entries(GEOJSON_OVERLAYS).map(([id, config]) => (
+              <div className="gis-layer-entry" key={id}>
+                <label className="gis-layer-option">
+                  <span className="gis-layer-main">
+                    <input
+                      type="checkbox"
+                      checked={overlayVisibility[id]}
+                      disabled={overlayLoading[id]}
+                      onChange={(event) =>
+                        handleOverlayToggle(id, event.target.checked)
+                      }
+                    />
+                    <span className="gis-layer-copy">
+                      <strong>{config.name}</strong>
+                      <small>{config.description}</small>
+                    </span>
                   </span>
-                  <span className="result-arrow">›</span>
-                </button>
-              );
-            })}
+
+                  <span className="gis-layer-status">
+                    {overlayLoading[id]
+                      ? 'Loading...'
+                      : overlayData[id]
+                        ? 'Loaded'
+                        : ''}
+                  </span>
+                </label>
+
+                {overlayErrors[id] && (
+                  <p className="gis-layer-error">{overlayErrors[id]}</p>
+                )}
+              </div>
+            ))}
+
+            <p className="gis-coverage-note">
+              Partial coverage: current GIS sample represents a
+              western area, not the entire Dire Dawa administration.
+            </p>
           </div>
 
           <div className="sidebar-bottom">
@@ -408,7 +895,82 @@ function App() {
           </div>
         </div>
 
-        <div className="map-style-control">
+          <div className="map-search-container">
+            <div className="map-search-box">
+              <span className="search-symbol" aria-hidden="true">⌕</span>
+              <input
+                type="search"
+                value={search}
+                placeholder="Search places in Dire Dawa"
+                aria-label="Search places in Dire Dawa"
+                aria-expanded={Boolean(searchOpen && search.trim())}
+                onFocus={() => setSearchOpen(true)}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setSearch(value);
+                  if (value.trim().length >= 2) loadSearchData();
+                  setSearchOpen(true);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') setSearchOpen(false);
+                  if (event.key === 'Enter' && visiblePlaces[0]) {
+                    goToPlace(visiblePlaces[0]);
+                    setSearchOpen(false);
+                  }
+                }}
+              />
+              {search && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearch('');
+                    setSearchOpen(false);
+                  }}
+                  aria-label="Clear search"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+
+            {searchOpen && search.trim() && (
+                <div className="search-suggestions">
+                  {searchDataLoading && (
+                    <p className="search-no-results">Loading roads and landmarks…</p>
+                  )}
+                  {searchDataError && (
+                    <p className="search-no-results">{searchDataError}</p>
+                  )}
+                  {visiblePlaces.length > 0 ? (
+                    visiblePlaces.slice(0, 8).map((place) => (
+                      <button
+                        type="button"
+                        className="search-suggestion"
+                        key={place.resultId}
+                        onClick={() => {
+                          goToPlace(place);
+                          setSearchOpen(false);
+                        }}
+                      >
+                        <span className={`result-dot ${place.resultGroup}`} />
+                        <span className="result-text">
+                          <strong>{place.displayName}</strong>
+                          <small>{place.categoryLabel}</small>
+                        </span>
+                        <span className="result-arrow">›</span>
+                      </button>
+                    ))
+                  ) : (
+                    !searchDataLoading &&
+                    !searchDataError &&
+                    search.trim().length >= 2 && (
+                      <p className="search-no-results">No matching places found.</p>
+                    )
+                  )}
+                </div>
+              )}
+            </div>
+          <div className="map-style-control">
           <button
             type="button"
             className={layer === 'street' ? 'style-button active' : 'style-button'}
@@ -432,6 +994,23 @@ function App() {
           {loading ? 'Loading map...' : `${places.length} mapped places`}
         </div>
 
+        <div className="location-control">
+          <button
+            type="button"
+            className="location-button"
+            onClick={handleLocateMe}
+            aria-label="Here you are"
+            title="Here you are"
+          >
+            ◎
+          </button>
+          {locationMessage && (
+            <div className="location-feedback" role="status">
+              {locationMessage}
+            </div>
+          )}
+        </div>
+
         {dataError && (
           <div className="map-error">
             Map data could not be loaded: {dataError}
@@ -440,7 +1019,7 @@ function App() {
 
         <MapContainer
           center={DIRE_DAWA}
-          zoom={11}
+          zoom={14}
           minZoom={8}
           maxZoom={19}
           scrollWheelZoom={true}
@@ -456,12 +1035,70 @@ function App() {
 
           {boundary && <BoundaryLayer data={boundary} />}
 
-          <PlaceMarkers
-            places={places}
-            filter={filter}
+          {roadsVisible && roadsData && (
+            <GeoJSON
+              data={roadsData}
+              style={getRoadStyle}
+              onEachFeature={bindRoadPopup}
+            />
+          )}
+
+          {Object.entries(GEOJSON_OVERLAYS).map(([id]) => (
+            overlayVisibility[id] && overlayData[id] ? (
+              <GeoJSON
+                key={id}
+                data={overlayData[id]}
+                style={getOverlayStyle(id)}
+                onEachFeature={bindOverlayPopup}
+              />
+            ) : null
+          ))}
+
+          <PlaceMarkers places={[]}
             onSelect={selectPlace}
             selectedPlace={selectedPlace}
           />
+
+          {selectedPlace &&
+            Number.isFinite(selectedPlace.lat) &&
+            Number.isFinite(selectedPlace.lng) && (
+              <Marker
+                position={[selectedPlace.lat, selectedPlace.lng]}
+                icon={divIcon({
+                  className: 'location-pin-icon',
+                  html: '<div class="location-pin location-pin-selected">📍</div>',
+                  iconSize: [42, 42],
+                  iconAnchor: [21, 40],
+                  popupAnchor: [0, -36],
+                })}
+              >
+                <Tooltip
+                  permanent
+                  direction="top"
+                  offset={[0, -34]}
+                  opacity={1}
+                  className="selected-location-tooltip"
+                >
+                  {selectedPlace.displayName ||
+                    getPlaceName(selectedPlace.properties || {})}
+                </Tooltip>
+              </Marker>
+            )}
+
+          {userLocation && (
+            <Marker
+              position={[userLocation.lat, userLocation.lng]}
+              icon={divIcon({
+                className: 'location-pin-icon',
+                html: '<div class="location-pin location-pin-user">📍</div>',
+                iconSize: [42, 42],
+                iconAnchor: [21, 40],
+                popupAnchor: [0, -36],
+              })}
+            >
+              <Popup>Your current location</Popup>
+            </Marker>
+          )}
 
           <ZoomControl position="bottomright" />
           <MapNavigation />
@@ -478,19 +1115,8 @@ function App() {
               ×
             </button>
             <span className="selected-label">SELECTED PLACE</span>
-            <strong>{getPlaceName(selectedPlace.properties)}</strong>
-            <span>
-              {CATEGORY_NAMES[selectedPlace.properties.amenity] ||
-                selectedPlace.properties.amenity ||
-                'Mapped place'}
-            </span>
-            <a
-              href={`https://www.openstreetmap.org/${selectedPlace.properties.osm_type}/${selectedPlace.properties.osm_id}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              View OpenStreetMap record
-            </a>
+              <strong>{selectedPlace.displayName || getPlaceName(selectedPlace.properties || {})}</strong>
+              <span>{selectedPlace.categoryLabel || CATEGORY_NAMES[selectedPlace.properties?.amenity] || selectedPlace.properties?.amenity || 'Mapped place'}</span>
           </div>
         )}
 
@@ -512,9 +1138,11 @@ function MapNavigation() {
     }
 
     window.addEventListener('dire-dawa-go-to-place', handleNavigation);
+    window.addEventListener('dire-dawa-go-to-location', handleNavigation);
 
     return () => {
       window.removeEventListener('dire-dawa-go-to-place', handleNavigation);
+      window.removeEventListener('dire-dawa-go-to-location', handleNavigation);
     };
   }, [map]);
 

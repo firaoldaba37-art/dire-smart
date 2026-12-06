@@ -1,11 +1,14 @@
 #root {
-  min-height: 100vh;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
 }
 
 .app-shell {
   width: 100%;
   height: 100vh;
-  min-height: 500px;
+  height: 100dvh;
+  min-height: 0;
   display: flex;
   overflow: hidden;
   background: #fff;
@@ -535,7 +538,7 @@
 
 @media (max-width: 760px) {
   .app-shell {
-    min-height: 450px;
+    min-height: 0;
   }
 
   .sidebar {
@@ -643,4 +646,333 @@
 
 .place-name-tooltip::before {
   border-top-color: #ffffff !important;
+}
+
+
+/* GIS layer controls */
+.map-layers-section {
+  border-top: 1px solid var(--border-color, #e8e8e8);
+}
+
+.gis-layer-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border-color, #e8e8e8);
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.gis-layer-main {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+}
+
+.gis-layer-main input {
+  width: 17px;
+  height: 17px;
+  accent-color: #2878d0;
+  flex-shrink: 0;
+}
+
+.gis-layer-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.gis-layer-copy strong {
+  font-size: 13px;
+}
+
+.gis-layer-copy small,
+.gis-layer-status {
+  color: #858b93;
+  font-size: 11px;
+}
+
+.gis-layer-status {
+  flex-shrink: 0;
+}
+
+.gis-layer-error {
+  color: #bd3c35;
+  font-size: 12px;
+  margin: 8px 2px;
+}
+
+.gis-coverage-note {
+  margin: 9px 2px 0;
+  color: #858b93;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* Floating map search */
+.map-search-container {
+  position: absolute;
+  z-index: 850;
+  top: 15px;
+  left: 50%;
+  width: min(480px, calc(100% - 390px));
+  transform: translateX(-50%);
+}
+
+.map-search-box {
+  min-height: 49px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 14px;
+  border: 1px solid #e2e7e9;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 3px 14px rgba(30, 45, 55, 0.16);
+}
+
+.map-search-box input {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #263746;
+  font: inherit;
+  font-size: 13px;
+}
+
+.map-search-box button {
+  border: 0;
+  background: transparent;
+  color: #65737d;
+  font-size: 21px;
+  cursor: pointer;
+}
+
+.search-suggestions {
+  max-height: min(390px, 60vh);
+  overflow-y: auto;
+  margin-top: 7px;
+  padding: 5px;
+  border: 1px solid #e5e9eb;
+  border-radius: 11px;
+  background: #fff;
+  box-shadow: 0 5px 18px rgba(30, 45, 55, 0.17);
+}
+
+.search-suggestion {
+  width: 100%;
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border: 0;
+  border-bottom: 1px solid #f0f2f3;
+  border-radius: 7px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.search-suggestion:hover {
+  background: #f4f8f6;
+}
+
+.search-no-results {
+  margin: 0;
+  padding: 15px 12px;
+  color: #78858e;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .map-search-container {
+    top: 10px;
+    left: 62px;
+    width: calc(100% - 76px);
+    transform: none;
+  }
+
+  .map-search-box {
+    min-height: 45px;
+    padding: 0 11px;
+  }
+
+  .map-search-box input {
+    font-size: 12px;
+  }
+
+  .map-location-label {
+    display: none;
+  }
+
+  .search-suggestions {
+    max-height: 48vh;
+  }
+}
+
+
+/* Visible Leaflet zoom controls */
+.leaflet-bottom.leaflet-right {
+  z-index: 780 !important;
+}
+
+.leaflet-control-zoom {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+  margin: 0 12px 12px 0 !important;
+  overflow: hidden;
+  border: 1px solid #d8e0e4 !important;
+  border-radius: 10px !important;
+  box-shadow: 0 2px 10px rgba(20, 40, 50, 0.18) !important;
+}
+
+.leaflet-control-zoom a {
+  display: block !important;
+  visibility: visible !important;
+  width: 42px !important;
+  height: 42px !important;
+  line-height: 42px !important;
+  background: #ffffff !important;
+  color: #253746 !important;
+  font-size: 22px !important;
+}
+
+.leaflet-control-zoom-in {
+  border-bottom: 1px solid #e5e9eb !important;
+}
+
+/* Here you are location control */
+.location-control {
+  position: absolute;
+  z-index: 800;
+  right: 12px;
+  bottom: 112px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.location-button {
+  width: 46px;
+  height: 46px;
+  border: 1px solid #d8e0e4;
+  border-radius: 11px;
+  background: #ffffff;
+  color: #1685ee;
+  box-shadow: 0 2px 10px rgba(20, 40, 50, 0.18);
+  font-size: 30px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.location-button:active {
+  background: #edf6ff;
+}
+
+.location-feedback {
+  max-width: 230px;
+  padding: 9px 11px;
+  border: 1px solid #e0e7ec;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #344854;
+  box-shadow: 0 2px 10px rgba(20, 40, 50, 0.14);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+@media (max-width: 760px) {
+  .location-control {
+    right: 10px;
+    bottom: 112px;
+  }
+
+  .location-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .leaflet-control-zoom {
+    margin: 0 10px 10px 0 !important;
+  }
+}
+
+
+/* Selected search result marker */
+.selected-location-marker {
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
+}
+
+.leaflet-tooltip.selected-location-tooltip {
+  padding: 7px 10px;
+  border: 1px solid #d5dbe1;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #263746;
+  font-size: 12px;
+  font-weight: 800;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+}
+
+.leaflet-tooltip-top.selected-location-tooltip::before {
+  border-top-color: #ffffff;
+}
+
+
+/* Category-specific map pins */
+.category-div-icon {
+  background: transparent;
+  border: 0;
+}
+
+.category-pin {
+  width: 27px;
+  height: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid #ffffff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--pin-color);
+  color: #ffffff;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
+  transform: rotate(-45deg);
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.category-pin span {
+  display: block;
+  transform: rotate(45deg);
+}
+
+
+/* Search and current-location map pins */
+.location-pin-icon {
+  background: transparent;
+  border: 0;
+}
+
+.location-pin {
+  width: 42px;
+  height: 42px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 34px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+.location-pin-user {
+  filter: hue-rotate(190deg) drop-shadow(0 2px 4px rgba(22, 133, 238, 0.7));
 }
