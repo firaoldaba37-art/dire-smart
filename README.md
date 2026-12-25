@@ -1,16 +1,34 @@
-# React + Vite
+# Dire Smart v1.0.0
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+**Dire Dawa Local Intelligence Map**
 
-Currently, two official plugins are available:
+An interactive local intelligence map focused on Dire Dawa, Ethiopia.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Features
+- Street and satellite maps
+- Geographic boundaries
+- Roads and buildings
+- Education and healthcare locations
+- Geographic overlays
+- Car, walking and bicycle route planning
 
-## React Compiler
+## Technology
+- React
+- Vite
+- Leaflet
+- React Leaflet
+- GeoJSON
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## Development
+- Install: `npm install`
+- Start: `npm run dev`
+- Lint: `npm run lint`
+- Build: `npm run build`
 
-## Expanding the ESLint configuration
+## Geographic data
+GeoJSON datasets are stored in `public/data/`.
+OpenStreetMap data © OpenStreetMap contributors, licensed under ODbL.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Release
+Version: 1.0.0
+Location: Dire Dawa, Ethiopia

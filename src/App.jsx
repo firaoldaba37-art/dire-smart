@@ -8,35 +8,81 @@ import {
   Popup,
   Tooltip,
   useMap,
+  useMapEvents,
+  Polyline,
 } from 'react-leaflet';
 
-import { divIcon } from 'leaflet';
+import { divIcon, geoJSON as leafletGeoJSON } from 'leaflet';
+import DirectionsPanel from './DirectionsPanel.jsx';
+import { buildGraph, findRoute } from './routing.js';
 import 'leaflet/dist/leaflet.css';
 import './App.css';
 
 const DIRE_DAWA = [9.5913, 41.8566];
 
+function sameRoutePlace(a, b) {
+  if (!a || !b) return false;
+  const lat = (a.lat - b.lat) * 111320;
+  const lng = (a.lng - b.lng) * 111320 *
+    Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
+  return Math.hypot(lat, lng) <= 3;
+}
+
 const GEOJSON_OVERLAYS = {
   buildings: {
     name: 'Buildings',
-    file: 'dire-dawa-buildings-sample.geojson',
-    description: '2,029 building features · sample',
+    file: 'dire-dawa-osm-buildings.geojson',
+    description: '2,023 OSM building features · boundary-clipped',
   },
   facilities: {
     name: 'Public facilities',
-    file: 'dire-dawa-facilities-sample.geojson',
-    description: '49 facility areas · sample',
+    file: 'dire-dawa-osm-facilities.geojson',
+    description: '23 OSM amenity areas · boundary-clipped',
   },
   landuse: {
     name: 'Land use',
-    file: 'dire-dawa-landuse-sample.geojson',
-    description: '198 land-use areas · sample',
+    file: 'dire-dawa-osm-landuse.geojson',
+    description: '253 OSM land-use areas · boundary-clipped',
   },
   natural: {
     name: 'Natural features',
-    file: 'dire-dawa-natural-sample.geojson',
-    description: '9 natural areas · sample',
+    file: 'dire-dawa-osm-natural.geojson',
+    description: '9 OSM natural areas · boundary-clipped',
   },
+  leisure: {
+    name: 'Leisure areas',
+    file: 'dire-dawa-osm-leisure.geojson',
+    description: '16 OSM leisure areas · boundary-clipped',
+  },
+  railways: {
+    name: 'Railways',
+    file: 'dire-dawa-osm-railways.geojson',
+    description: '60 OSM railway features · boundary-clipped',
+  },
+  waterways: {
+    name: 'Waterways',
+    file: 'dire-dawa-osm-waterways.geojson',
+    description: '53 OSM waterway features · boundary-clipped',
+  },
+  functionalFreeTradeZone: {
+    name: 'Dire Dawa Free Trade Zone · Functional Area',
+    file: 'dire-dawa-functional-free-trade-zone.geojson',
+    description: 'Officially associated development zone · 150 ha · IPDC',
+    zoomOnEnable: true,
+  },
+};
+
+// One entry per overlay, so every checkbox is controlled from the start.
+const INITIAL_OVERLAY_VISIBILITY = Object.fromEntries(
+  Object.keys(GEOJSON_OVERLAYS).map((id) => [id, false])
+);
+
+// Approximate prototype clusters traced from the study-area reference map.
+const CLUSTERS = {
+  jaldessa: { name: 'Jaldessa Cluster', color: '#c9777c' },
+  awale: { name: 'Awale Cluster', color: '#a9dc95' },
+  asaliso: { name: 'Asaliso Cluster', color: '#f0a9bd' },
+  wahil: { name: 'Wahil Cluster', color: '#f2b45e' },
 };
 
 const MAP_LAYERS = {
@@ -209,6 +255,33 @@ function getOverlayStyle(id) {
       fillColor: '#4ade80',
       fillOpacity: 0.2,
     },
+    leisure: {
+      color: '#16a34a',
+      weight: 1.2,
+      fillColor: '#86efac',
+      fillOpacity: 0.3,
+    },
+    railways: {
+      color: '#334155',
+      weight: 2.4,
+      opacity: 0.9,
+      dashArray: '7 5',
+    },
+    waterways: {
+      color: '#2563eb',
+      weight: 2,
+      opacity: 0.9,
+      fillColor: '#60a5fa',
+      fillOpacity: 0.3,
+    },
+    functionalFreeTradeZone: {
+      color: '#be185d',
+      weight: 3,
+      opacity: 1,
+      dashArray: '8 6',
+      fillColor: '#ec4899',
+      fillOpacity: 0.3,
+    },
   };
 
   return styles[id] || {
@@ -254,21 +327,151 @@ function bindOverlayPopup(feature, layer) {
   layer.bindPopup(popup);
 }
 
-function BoundaryLayer({ data }) {
+function ClusterLayer({ data, visibility, selectedId, onSelect }) {
   if (!data) return null;
 
   return (
+    <>
+      {data.features.map((feature) => {
+        const id = feature.properties?.id;
+        const config = CLUSTERS[id];
+        if (!config || !visibility[id]) return null;
+
+        const selected = selectedId === id;
+
+        return (
+          <GeoJSON
+            key={`${id}-${selected}`}
+            data={feature}
+            style={{
+              color: selected ? '#111827' : '#ffffff',
+              weight: selected ? 2.5 : 1.2,
+              opacity: 0.95,
+              fillColor: config.color,
+              fillOpacity: selected ? 0.6 : 0.45,
+            }}
+            onEachFeature={(feat, layer) => {
+              const p = feat.properties || {};
+              const popup = document.createElement('div');
+
+              const heading = document.createElement('strong');
+              heading.textContent = p.name;
+              popup.appendChild(heading);
+
+              [
+                ['Area', `≈ ${p.area_km2_approx} km²`],
+                ['Status', 'Approximate (prototype)'],
+              ].forEach(([label, value]) => {
+                const row = document.createElement('div');
+                row.textContent = `${label}: ${value}`;
+                popup.appendChild(row);
+              });
+
+              const note = document.createElement('div');
+              note.textContent = p.basis;
+              popup.appendChild(note);
+
+              layer.bindPopup(popup, { maxWidth: 260 });
+              layer.on('click', () => onSelect(id));
+            }}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function bindFreeTradeZonePopup(feature, layer) {
+  const p = feature.properties || {};
+  const popup = document.createElement('div');
+
+  const heading = document.createElement('strong');
+  heading.textContent = p.name || 'Free Trade Zone';
+  popup.appendChild(heading);
+
+  [
+    ['Type', p.zone_type],
+    ['Category', p.functional_area_category],
+    ['Status', p.official_status],
+    ['Area', p.official_area_hectares && `${p.official_area_hectares} ha (official figure)`],
+    ['Operator', p.official_operator],
+    ['Association', p.administrative_association],
+    ['Geometry', p.geometry_source],
+  ].forEach(([label, value]) => {
+    if (!value) return;
+    const row = document.createElement('div');
+    row.textContent = `${label}: ${value}`;
+    popup.appendChild(row);
+  });
+
+  if (p.geometry_note) {
+    const note = document.createElement('div');
+    note.textContent = p.geometry_note;
+    popup.appendChild(note);
+  }
+
+  [
+    ['IPDC', p.official_source_ipdc],
+    ['Investor portal', p.official_source_investor_portal],
+  ].forEach(([label, url]) => {
+    if (typeof url !== 'string' || !url.startsWith('https://')) return;
+    const row = document.createElement('div');
+    const link = document.createElement('a');
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.textContent = `Source: ${label}`;
+    row.appendChild(link);
+    popup.appendChild(row);
+  });
+
+  layer.bindPopup(popup, { maxWidth: 280 });
+  layer.bindTooltip(p.name || 'Free Trade Zone', {
+    permanent: true,
+    direction: 'center',
+    className: 'selected-location-tooltip',
+  });
+}
+
+// Subtle, neutral boundary. Not clickable, so it never blocks popups below it.
+function BoundaryLayer({ data, mapStyle }) {
+  if (!data) return null;
+
+  const onSatellite = mapStyle === 'satellite';
+
+  return (
     <GeoJSON
+      key={mapStyle}
       data={data}
+      interactive={false}
       style={{
-        color: '#e59b36',
-        weight: 3,
-        opacity: 0.9,
-        fillColor: '#e59b36',
-        fillOpacity: 0.04,
+        color: onSatellite ? '#ffffff' : '#475569',
+        weight: 1.5,
+        opacity: onSatellite ? 0.85 : 0.7,
+        dashArray: '6 5',
+        fillOpacity: 0,
       }}
     />
   );
+}
+
+// Opens at zoom 14 on the city; fits the whole boundary only on request.
+function FitToBoundary({ data }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!data) return undefined;
+
+    const bounds = leafletGeoJSON(data).getBounds();
+    if (!bounds.isValid()) return undefined;
+
+    const fit = () => map.fitBounds(bounds, { padding: [24, 24] });
+
+    window.addEventListener('dire-dawa-fit-boundary', fit);
+    return () => window.removeEventListener('dire-dawa-fit-boundary', fit);
+  }, [map, data]);
+
+  return null;
 }
 
 function PlaceMarkers({ places, onSelect, selectedPlace }) {
@@ -363,15 +566,31 @@ function App() {
   const [roadsLoading, setRoadsLoading] = useState(false);
   const [roadsError, setRoadsError] = useState('');
 
-  const [overlayVisibility, setOverlayVisibility] = useState({
-    buildings: false,
-    facilities: false,
-    landuse: false,
-    natural: false,
-  });
+  const [overlayVisibility, setOverlayVisibility] = useState(
+    INITIAL_OVERLAY_VISIBILITY
+  );
+  const [clusterData, setClusterData] = useState(null);
+  const [clusterVisibility, setClusterVisibility] = useState(
+    Object.fromEntries(Object.keys(CLUSTERS).map((id) => [id, true]))
+  );
+  const [selectedCluster, setSelectedCluster] = useState(null);
+  const [clusterPanelOpen, setClusterPanelOpen] = useState(true);
   const [overlayData, setOverlayData] = useState({});
   const [overlayLoading, setOverlayLoading] = useState({});
   const [overlayErrors, setOverlayErrors] = useState({});
+  const [directionsOpen, setDirectionsOpen] = useState(false);
+  const [routeFrom, setRouteFrom] = useState(null);
+  const [routeTo, setRouteTo] = useState(null);
+  const [routeMode, setRouteMode] = useState('car');
+  const [routeResults, setRouteResults] = useState(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const [routeError, setRouteError] = useState('');
+  const [pickTarget, setPickTarget] = useState(null);
+
+  const routingGraph = useMemo(
+    () => searchData?.roads ? buildGraph(searchData.roads) : null,
+    [searchData]
+  );
 
 
   async function loadSearchData() {
@@ -383,8 +602,8 @@ function App() {
     try {
       const base = import.meta.env.BASE_URL;
       const [roadsResponse, facilitiesResponse] = await Promise.all([
-        fetch(`${base}data/dire-dawa-roads-sample.geojson`),
-        fetch(`${base}data/dire-dawa-facilities-sample.geojson`),
+        fetch(`${base}data/dire-dawa-osm-roads.geojson`),
+        fetch(`${base}data/dire-dawa-osm-facilities.geojson`),
       ]);
 
       if (!roadsResponse.ok || !facilitiesResponse.ok) {
@@ -464,6 +683,142 @@ function App() {
     );
   }
 
+  function getDirectionSuggestions(query) {
+    const q = normalizeSearchText(query);
+    if (!q) return [];
+
+    const items = [];
+    const addFeature = (feature, id, label, sub) => {
+      const position = getGeometrySearchPosition(feature.geometry);
+      if (!position || !label || label === 'Unnamed place') return;
+      items.push({
+        id,
+        lat: position.lat,
+        lng: position.lng,
+        label,
+        sub: sub || 'Mapped place',
+      });
+    };
+
+    places.forEach((feature, index) => {
+      const props = feature.properties || {};
+      addFeature(
+        feature,
+        `place-${props.osm_id || index}`,
+        getPlaceName(props),
+        CATEGORY_NAMES[props.amenity] || props.amenity || 'Mapped place'
+      );
+    });
+
+    if (searchData) {
+      searchData.facilities.features.forEach((feature, index) => {
+        const props = feature.properties || {};
+        addFeature(
+          feature,
+          `facility-${props.osm_id || index}`,
+          getPlaceName(props),
+          props.amenity || props.leisure || 'Public facility'
+        );
+      });
+
+      searchData.roads.features.forEach((feature, index) => {
+        const name = feature.properties?.name;
+        if (typeof name === 'string' && name.trim()) {
+          addFeature(feature, `road-${index}`, name, 'Road');
+        }
+      });
+    }
+
+    const seen = new Set();
+    return items.filter((item) => {
+      const key = `${item.label.toLowerCase()}-${item.lat.toFixed(5)}-${item.lng.toFixed(5)}`;
+      if (seen.has(key) || !normalizeSearchText(item.label).includes(q)) return false;
+      seen.add(key);
+      return true;
+    }).slice(0, 8);
+  }
+
+  function handleRouteMapPick(location) {
+    if (!pickTarget) return;
+    const point = {
+      lat: location.lat,
+      lng: location.lng,
+      label: `${location.lat.toFixed(5)}, ${location.lng.toFixed(5)}`,
+    };
+    const otherPoint = pickTarget === 'from' ? routeTo : routeFrom;
+    if (sameRoutePlace(point, otherPoint)) {
+      setRouteError('Start and destination must be different places.');
+      setPickTarget(null);
+      return;
+    }
+    if (pickTarget === 'from') setRouteFrom(point);
+    else setRouteTo(point);
+    setPickTarget(null);
+    setRouteResults(null);
+    setRouteError('');
+  }
+
+  function handleCalculateRoute() {
+    if (!routeFrom || !routeTo) {
+      setRouteError('Choose both a starting point and a destination.');
+      return;
+    }
+    if (sameRoutePlace(routeFrom, routeTo)) {
+      setRouteError('Start and destination must be different places.');
+      setRouteResults(null);
+      return;
+    }
+    if (!routingGraph) {
+      setRouteError('Loading the road network. Please try Get route again shortly.');
+      loadSearchData();
+      return;
+    }
+
+    setRouteLoading(true);
+    setRouteError('');
+    try {
+      setRouteResults({
+        car: findRoute(routingGraph, 'car', routeFrom, routeTo),
+        walk: findRoute(routingGraph, 'walk', routeFrom, routeTo),
+        bike: findRoute(routingGraph, 'bike', routeFrom, routeTo),
+        calculatedAt: Date.now(),
+      });
+    } catch (error) {
+      console.error('Route calculation failed:', error);
+      setRouteError('The route could not be calculated. Please try again.');
+      setRouteResults(null);
+    } finally {
+      setRouteLoading(false);
+    }
+  }
+
+  function handleUseRouteLocation() {
+    if (userLocation) {
+      setRouteFrom({ ...userLocation, label: 'My current location' });
+      setRouteError('');
+      return;
+    }
+    if (!window.isSecureContext || !navigator.geolocation) {
+      setRouteError('Current location requires HTTPS and browser location permission.');
+      return;
+    }
+    setRouteError('Finding your current location...');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const point = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          label: 'My current location',
+        };
+        setUserLocation({ lat: point.lat, lng: point.lng });
+        setRouteFrom(point);
+        setRouteError('');
+      },
+      () => setRouteError('Could not get your location. Check browser location permission.'),
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
+    );
+  }
+
   const currentLayer = MAP_LAYERS[layer];
 
   useEffect(() => {
@@ -471,10 +826,26 @@ function App() {
       try {
         const base = import.meta.env.BASE_URL;
 
-        const [boundaryResponse, placesResponse] = await Promise.all([
-          fetch(`${base}data/dire-dawa-administration.geojson`),
-          fetch(`${base}data/dire-dawa-education-health.geojson`),
-        ]);
+        // Optional files: a missing one must never break the map.
+        const fetchOptional = async (file) => {
+          try {
+            const response = await fetch(`${base}data/${file}`);
+            if (!response.ok) return null;
+            const data = await response.json();
+            return data.type === 'FeatureCollection' ? data : null;
+          } catch {
+            return null;
+          }
+        };
+
+        const [boundaryResponse, placesResponse, displayBoundary, ftzData, clusters] =
+          await Promise.all([
+            fetch(`${base}data/dire-dawa-osm-boundary.geojson`),
+            fetch(`${base}data/dire-dawa-education-health.geojson`),
+            fetchOptional('dire-dawa-display-boundary.geojson'),
+            fetchOptional(GEOJSON_OVERLAYS.functionalFreeTradeZone.file),
+            fetchOptional('dire-dawa-clusters-approx.geojson'),
+          ]);
 
         if (!boundaryResponse.ok || !placesResponse.ok) {
           throw new Error('Could not load one or more map data files.');
@@ -485,7 +856,22 @@ function App() {
           placesResponse.json(),
         ]);
 
-        setBoundary(boundaryData);
+        // Draw the extended display boundary (includes the Free Trade Zone);
+        // the original OSM boundary file stays untouched.
+        setBoundary(displayBoundary || boundaryData);
+
+        if (clusters) setClusterData(clusters);
+
+        if (ftzData) {
+          setOverlayData((current) => ({
+            ...current,
+            functionalFreeTradeZone: ftzData,
+          }));
+          setOverlayVisibility((current) => ({
+            ...current,
+            functionalFreeTradeZone: true,
+          }));
+        }
         setPlaces(placesData.features || []);
       } catch (error) {
         console.error('Map data error:', error);
@@ -624,7 +1010,7 @@ function App() {
     try {
       const base = import.meta.env.BASE_URL;
       const response = await fetch(
-        `${base}data/dire-dawa-roads-sample.geojson`
+        `${base}data/dire-dawa-osm-roads.geojson`
       );
 
       if (!response.ok) {
@@ -647,11 +1033,37 @@ function App() {
     }
   }
 
+  function zoomToData(data) {
+    const bounds = leafletGeoJSON(data).getBounds();
+    if (!bounds.isValid()) return;
+
+    window.dispatchEvent(
+      new CustomEvent('dire-dawa-fit-bounds', {
+        detail: {
+          bounds: [
+            [bounds.getSouth(), bounds.getWest()],
+            [bounds.getNorth(), bounds.getEast()],
+          ],
+        },
+      })
+    );
+  }
+
+  function selectCluster(id) {
+    setSelectedCluster(id);
+    const feature = clusterData?.features.find((f) => f.properties?.id === id);
+    if (feature) zoomToData(feature);
+  }
+
   async function handleOverlayToggle(id, enabled) {
     setOverlayVisibility((current) => ({
       ...current,
       [id]: enabled,
     }));
+
+    if (enabled && overlayData[id] && GEOJSON_OVERLAYS[id].zoomOnEnable) {
+      zoomToData(overlayData[id]);
+    }
 
     if (!enabled || overlayData[id] || overlayLoading[id]) return;
 
@@ -687,6 +1099,8 @@ function App() {
         ...current,
         [id]: data,
       }));
+
+      if (GEOJSON_OVERLAYS[id].zoomOnEnable) zoomToData(data);
     } catch (error) {
       console.error(`${id} layer error:`, error);
 
@@ -808,7 +1222,7 @@ function App() {
                 />
                 <span className="gis-layer-copy">
                   <strong>Road network</strong>
-                  <small>3,853 road features</small>
+                  <small>3,895 OSM road features · boundary-clipped</small>
                 </span>
               </span>
 
@@ -855,8 +1269,7 @@ function App() {
             ))}
 
             <p className="gis-coverage-note">
-              Partial coverage: current GIS sample represents a
-              western area, not the entire Dire Dawa administration.
+              OSM data is clipped to the selected level-4 boundary. Coverage varies by feature type; missing map features may be unmapped, not absent.
             </p>
           </div>
 
@@ -889,11 +1302,29 @@ function App() {
             </button>
           )}
 
-          <div className="map-location-label">
-            <span className="status-dot" />
-            Dire Dawa, Ethiopia
-          </div>
         </div>
+
+        <button
+          type="button"
+          className="directions-open-button"
+          aria-label="Open Directions"
+          title="Directions"
+          onClick={() => {
+            setDirectionsOpen(true);
+            setRouteError('');
+            loadSearchData();
+          }}
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="25"
+            height="25"
+            fill="currentColor"
+            aria-hidden="true"
+          >
+            <path d="M21.4 2.6 14.2 21a.8.8 0 0 1-1.5 0l-3.1-7.1-7.1-3.1a.8.8 0 0 1 0-1.5l18.4-7.2a.8.8 0 0 1 .5.5Z" />
+          </svg>
+        </button>
 
           <div className="map-search-container">
             <div className="map-search-box">
@@ -973,24 +1404,17 @@ function App() {
           <div className="map-style-control">
           <button
             type="button"
-            className={layer === 'street' ? 'style-button active' : 'style-button'}
-            onClick={() => setLayer('street')}
+            className="style-button map-style-toggle"
+            onClick={() => setLayer(layer === 'street' ? 'satellite' : 'street')}
+            aria-label={`Switch to ${layer === 'street' ? 'satellite' : 'map'} view`}
+            title={`Switch to ${layer === 'street' ? 'satellite' : 'map'} view`}
           >
-            <span className="style-preview street-preview">▤</span>
-            Map
-          </button>
-
-          <button
-            type="button"
-            className={layer === 'satellite' ? 'style-button active' : 'style-button'}
-            onClick={() => setLayer('satellite')}
-          >
-            <span className="style-preview satellite-preview">▧</span>
-            Satellite
+            <span className={`style-preview ${layer === 'street' ? 'satellite-preview' : 'street-preview'}`}>
+              {layer === 'street' ? '▧' : '▤'}
+            </span>
           </button>
         </div>
-
-        <div className="map-status">
+<div className="map-status">
           {loading ? 'Loading map...' : `${places.length} mapped places`}
         </div>
 
@@ -1024,6 +1448,7 @@ function App() {
           maxZoom={19}
           scrollWheelZoom={true}
           zoomControl={false}
+          preferCanvas={true}
           className="dire-map"
         >
           <TileLayer
@@ -1033,7 +1458,15 @@ function App() {
             maxZoom={19}
           />
 
-          {boundary && <BoundaryLayer data={boundary} />}
+          <ClusterLayer
+            data={clusterData}
+            visibility={clusterVisibility}
+            selectedId={selectedCluster}
+            onSelect={setSelectedCluster}
+          />
+
+          {boundary && <BoundaryLayer data={boundary} mapStyle={layer} />}
+          <FitToBoundary data={boundary} />
 
           {roadsVisible && roadsData && (
             <GeoJSON
@@ -1049,12 +1482,16 @@ function App() {
                 key={id}
                 data={overlayData[id]}
                 style={getOverlayStyle(id)}
-                onEachFeature={bindOverlayPopup}
+                onEachFeature={
+                  id === 'functionalFreeTradeZone'
+                    ? bindFreeTradeZonePopup
+                    : bindOverlayPopup
+                }
               />
             ) : null
           ))}
 
-          <PlaceMarkers places={[]}
+          <PlaceMarkers places={places}
             onSelect={selectPlace}
             selectedPlace={selectedPlace}
           />
@@ -1102,7 +1539,85 @@ function App() {
 
           <ZoomControl position="bottomright" />
           <MapNavigation />
+          <MapClickHandler
+            enabled={directionsOpen && Boolean(pickTarget)}
+            onPick={handleRouteMapPick}
+          />
+          {routeResults?.[routeMode] &&
+            !routeResults[routeMode].error &&
+            routeResults[routeMode].coords?.length >= 2 && (
+              <>
+                <RouteViewport positions={routeResults[routeMode].coords} />
+                <Polyline
+                  positions={routeResults[routeMode].coords}
+                  pathOptions={{
+                    color: '#2563eb',
+                    weight: 7,
+                    opacity: 0.95,
+                    lineCap: 'round',
+                    lineJoin: 'round',
+                  }}
+                />
+              </>
+            )}
+          {routeFrom && (
+            <Marker
+              position={[routeFrom.lat, routeFrom.lng]}
+              icon={divIcon({
+                className: '',
+                html: '<div class="route-marker route-marker-a">A</div>',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+              })}
+            />
+          )}
+          {routeTo && (
+            <Marker
+              position={[routeTo.lat, routeTo.lng]}
+              icon={divIcon({
+                className: '',
+                html: '<div class="route-marker route-marker-b">B</div>',
+                iconSize: [30, 30],
+                iconAnchor: [15, 15],
+              })}
+            />
+          )}
         </MapContainer>
+        {directionsOpen && (
+          <DirectionsPanel
+            from={routeFrom}
+            to={routeTo}
+            setFrom={(point) => {
+              setRouteFrom(point);
+              setRouteResults(null);
+            }}
+            setTo={(point) => {
+              setRouteTo(point);
+              setRouteResults(null);
+            }}
+            suggestions={getDirectionSuggestions}
+            routes={routeResults}
+            mode={routeMode}
+            setMode={setRouteMode}
+            pickTarget={pickTarget}
+            setPickTarget={setPickTarget}
+            onUseLocation={handleUseRouteLocation}
+            onRoute={handleCalculateRoute}
+            onClear={() => {
+              setRouteFrom(null);
+              setRouteTo(null);
+              setRouteResults(null);
+              setRouteError('');
+              setPickTarget(null);
+            }}
+            onClose={() => {
+              setDirectionsOpen(false);
+              setPickTarget(null);
+            }}
+            loading={routeLoading}
+            error={routeError}
+          />
+        )}
 
         {selectedPlace && (
           <div className="selected-place-card">
@@ -1120,12 +1635,136 @@ function App() {
           </div>
         )}
 
+        {clusterData && (
+          <div
+            style={{
+              position: 'absolute',
+              left: 12,
+              bottom: 48,
+              zIndex: 1000,
+              background: 'rgba(255,255,255,0.94)',
+              borderRadius: 12,
+              boxShadow: '0 2px 10px rgba(0,0,0,0.25)',
+              padding: '8px 10px',
+              fontSize: 13,
+              color: '#111827',
+              maxWidth: 230,
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setClusterPanelOpen((open) => !open)}
+              style={{
+                all: 'unset',
+                cursor: 'pointer',
+                fontWeight: 700,
+                display: 'flex',
+                justifyContent: 'space-between',
+                width: '100%',
+              }}
+            >
+              <span>Clusters · approximate</span>
+              <span>{clusterPanelOpen ? '▾' : '▸'}</span>
+            </button>
+
+            {clusterPanelOpen && (
+              <>
+                {Object.entries(CLUSTERS).map(([id, config]) => {
+                  const feature = clusterData.features.find(
+                    (f) => f.properties?.id === id
+                  );
+
+                  return (
+                    <div
+                      key={id}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        marginTop: 6,
+                        fontWeight: selectedCluster === id ? 700 : 400,
+                      }}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={clusterVisibility[id]}
+                        aria-label={`Show ${config.name}`}
+                        onChange={(event) =>
+                          setClusterVisibility((current) => ({
+                            ...current,
+                            [id]: event.target.checked,
+                          }))
+                        }
+                      />
+                      <span
+                        style={{
+                          width: 14,
+                          height: 14,
+                          borderRadius: 3,
+                          background: config.color,
+                          border: '1px solid #6b7280',
+                          flexShrink: 0,
+                        }}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => selectCluster(id)}
+                        style={{
+                          all: 'unset',
+                          cursor: 'pointer',
+                          flex: 1,
+                          padding: '2px 0',
+                        }}
+                      >
+                        {config.name.replace(' Cluster', '')}
+                        <small style={{ color: '#6b7280' }}>
+                          {' '}≈ {feature?.properties?.area_km2_approx} km²
+                        </small>
+                      </button>
+                    </div>
+                  );
+                })}
+
+                <div style={{ marginTop: 8, fontSize: 11, color: '#6b7280' }}>
+                  Prototype traced from a reference map. Not official kebele
+                  boundaries.
+                </div>
+              </>
+            )}
+          </div>
+        )}
+
         <div className="map-attribution-note">
           Map data © OpenStreetMap contributors
         </div>
       </section>
     </main>
   );
+}
+
+function RouteViewport({ positions }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (!Array.isArray(positions) || positions.length < 2) return;
+    map.fitBounds(positions, { padding: [64, 64], maxZoom: 16 });
+  }, [map, positions]);
+
+  return null;
+}
+
+function MapClickHandler({ enabled, onPick }) {
+  useMapEvents({
+    click(event) {
+      if (enabled) {
+        onPick({
+          lat: event.latlng.lat,
+          lng: event.latlng.lng,
+        });
+      }
+    },
+  });
+  return null;
 }
 
 function MapNavigation() {
@@ -1137,10 +1776,16 @@ function MapNavigation() {
       map.flyTo([lat, lng], 16, { duration: 1 });
     }
 
+    function handleFitBounds(event) {
+      map.flyToBounds(event.detail.bounds, { padding: [40, 40], duration: 1 });
+    }
+
+    window.addEventListener('dire-dawa-fit-bounds', handleFitBounds);
     window.addEventListener('dire-dawa-go-to-place', handleNavigation);
     window.addEventListener('dire-dawa-go-to-location', handleNavigation);
 
     return () => {
+      window.removeEventListener('dire-dawa-fit-bounds', handleFitBounds);
       window.removeEventListener('dire-dawa-go-to-place', handleNavigation);
       window.removeEventListener('dire-dawa-go-to-location', handleNavigation);
     };
